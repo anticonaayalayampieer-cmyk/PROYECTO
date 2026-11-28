@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using Biblioteca_Clases;
 
@@ -8,258 +9,243 @@ namespace GUI
 {
     public class FormPrincipal : Form
     {
-        private readonly GestorSolicitudes _gestor;
+        private readonly GestorSolicitudes _gestor = new GestorSolicitudes("solicitudes.txt");
 
-        private TextBox txtId;
-        private TextBox txtDni;
-        private TextBox txtNombre;
-        private TextBox txtAsunto;
+        private TextBox txtId, txtDni, txtNombre, txtAsunto;
         private ComboBox cmbEstado;
-        private DataGridView dgvSolicitudes;
+        private DataGridView dgvTabla;
         private Label lblResumen;
 
         public FormPrincipal()
         {
-            _gestor = new GestorSolicitudes("solicitudes.txt");
-            InicializarComponentes();
+            ConfigurarVentana();
             CargarTabla(_gestor.ObtenerComoArreglo());
         }
 
-        private void InicializarComponentes()
+        private void ConfigurarVentana()
         {
-            this.Text = "Mesa de Partes Digital - Prototipo (Ley N.º 31170)";
-            this.Size = new Size(960, 620);
-            this.StartPosition = FormStartPosition.CenterScreen;
+            Text = "Mesa de Partes Digital - Colegio San Ramón";
+            Size = new Size(880, 575);
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Color.FromArgb(245, 247, 250);
+            Font = new Font("Segoe UI", 9.5f);
+
+            // Encabezado institucional con escudo
+            Panel pnlHeader = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 64,
+                BackColor = Color.FromArgb(127, 29, 29)
+            };
+
+            PictureBox picEscudo = new PictureBox
+            {
+                Location = new Point(18, 7),
+                Size = new Size(50, 50),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.Transparent
+            };
+
+            string rutaEscudo = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "san_ramon.png");
+            if (File.Exists(rutaEscudo))
+            {
+                picEscudo.Image = Image.FromFile(rutaEscudo);
+            }
 
             Label lblTitulo = new Label
             {
-                Text = "MESA DE PARTES DIGITAL - GESTIÓN DE EXPEDIENTES",
-                Font = new Font("Segoe UI", 13, FontStyle.Bold),
-                Location = new Point(20, 15),
-                Size = new Size(650, 28)
+                Text = "MESA DE PARTES DIGITAL - COLEGIO SAN RAMÓN",
+                Location = new Point(78, 12),
+                AutoSize = true,
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold)
             };
-            this.Controls.Add(lblTitulo);
 
-            GroupBox grpRegistro = new GroupBox
+            Label lblSubtitulo = new Label
             {
-                Text = "Registrar / Actualizar Expediente",
-                Location = new Point(20, 52),
-                Size = new Size(905, 155)
+                Text = "Sistema de Registro y Seguimiento de Trámites",
+                Location = new Point(80, 37),
+                AutoSize = true,
+                ForeColor = Color.FromArgb(254, 226, 226),
+                Font = new Font("Segoe UI", 8.5f)
             };
 
-            Label lblId = new Label { Text = "ID Expediente:", Location = new Point(15, 28), Size = new Size(100, 20) };
-            txtId = new TextBox { Location = new Point(120, 25), Size = new Size(210, 24), ReadOnly = true };
+            pnlHeader.Controls.Add(picEscudo);
+            pnlHeader.Controls.Add(lblTitulo);
+            pnlHeader.Controls.Add(lblSubtitulo);
+            Controls.Add(pnlHeader);
 
-            Label lblDni = new Label { Text = "DNI (8 dígitos):", Location = new Point(345, 28), Size = new Size(100, 20) };
-            txtDni = new TextBox { Location = new Point(450, 25), Size = new Size(130, 24), MaxLength = 8 };
+            // Campos
+            Controls.Add(new Label { Text = "ID:", Location = new Point(20, 80), AutoSize = true });
+            txtId = new TextBox { Location = new Point(20, 100), Width = 180, ReadOnly = true };
 
-            Label lblEstado = new Label { Text = "Estado:", Location = new Point(595, 28), Size = new Size(55, 20) };
-            cmbEstado = new ComboBox
-            {
-                Location = new Point(655, 25),
-                Size = new Size(225, 24),
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
+            Controls.Add(new Label { Text = "DNI (8 dígitos):", Location = new Point(215, 80), AutoSize = true });
+            txtDni = new TextBox { Location = new Point(215, 100), Width = 120, MaxLength = 8 };
+
+            Controls.Add(new Label { Text = "Nombre Completo:", Location = new Point(350, 80), AutoSize = true });
+            txtNombre = new TextBox { Location = new Point(350, 100), Width = 310 };
+
+            Controls.Add(new Label { Text = "Estado:", Location = new Point(675, 80), AutoSize = true });
+            cmbEstado = new ComboBox { Location = new Point(675, 100), Width = 165, DropDownStyle = ComboBoxStyle.DropDownList };
             cmbEstado.Items.AddRange(new object[] { "Pendiente", "En trámite", "Observado", "Aprobado", "Rechazado" });
             cmbEstado.SelectedIndex = 0;
 
-            Label lblNombre = new Label { Text = "Nombre Completo:", Location = new Point(15, 65), Size = new Size(110, 20) };
-            txtNombre = new TextBox { Location = new Point(125, 62), Size = new Size(320, 24) };
+            Controls.Add(new Label { Text = "Asunto:", Location = new Point(20, 134), AutoSize = true });
+            txtAsunto = new TextBox { Location = new Point(20, 154), Width = 820 };
 
-            Label lblAsunto = new Label { Text = "Asunto:", Location = new Point(460, 65), Size = new Size(55, 20) };
-            txtAsunto = new TextBox { Location = new Point(520, 62), Size = new Size(360, 24) };
+            Controls.AddRange(new Control[] { txtId, txtDni, txtNombre, cmbEstado, txtAsunto });
 
-            Button btnRegistrar = new Button
-            {
-                Text = "Registrar",
-                Location = new Point(125, 105),
-                Size = new Size(120, 30)
-            };
+            // Botones principales
+            Button btnRegistrar = CrearBoton("Registrar", Color.FromArgb(153, 27, 27), 20, 192, 110);
             btnRegistrar.Click += BtnRegistrar_Click;
 
-            Button btnActualizar = new Button
-            {
-                Text = "Actualizar Estado",
-                Location = new Point(255, 105),
-                Size = new Size(140, 30)
-            };
+            Button btnActualizar = CrearBoton("Actualizar", Color.FromArgb(217, 119, 6), 140, 192, 110);
             btnActualizar.Click += BtnActualizar_Click;
 
-            Button btnLimpiar = new Button
-            {
-                Text = "Limpiar Campos",
-                Location = new Point(405, 105),
-                Size = new Size(120, 30)
-            };
-            btnLimpiar.Click += (s, e) => LimpiarCampos();
+            Button btnBuscar = CrearBoton("Buscar DNI", Color.FromArgb(13, 148, 136), 260, 192, 110);
+            btnBuscar.Click += BtnBuscar_Click;
 
-            grpRegistro.Controls.AddRange(new Control[]
-            {
-                lblId, txtId, lblDni, txtDni, lblEstado, cmbEstado,
-                lblNombre, txtNombre, lblAsunto, txtAsunto,
-                btnRegistrar, btnActualizar, btnLimpiar
-            });
-            this.Controls.Add(grpRegistro);
+            Button btnOrdenar = CrearBoton("Ordenar A-Z", Color.FromArgb(71, 85, 105), 380, 192, 115);
+            btnOrdenar.Click += (s, e) => CargarTabla(_gestor.OrdenarBurbuja("nombre"));
 
-            Button btnBuscarDni = new Button { Text = "Buscar por DNI", Location = new Point(20, 218), Size = new Size(125, 30) };
-            btnBuscarDni.Click += BtnBuscarDni_Click;
+            Button btnTodos = CrearBoton("Ver Todos", Color.FromArgb(71, 85, 105), 505, 192, 105);
+            btnTodos.Click += (s, e) => CargarTabla(_gestor.ObtenerComoArreglo());
 
-            Button btnOrdenarNombre = new Button { Text = "Ordenar Nombre", Location = new Point(155, 218), Size = new Size(130, 30) };
-            btnOrdenarNombre.Click += (s, e) => CargarTabla(_gestor.OrdenarBurbuja("nombre"));
+            Button btnLimpiar = CrearBoton("Limpiar", Color.FromArgb(100, 116, 139), 620, 192, 100);
+            btnLimpiar.Click += (s, e) => Limpiar();
 
-            Button btnOrdenarId = new Button { Text = "Ordenar ID", Location = new Point(295, 218), Size = new Size(110, 30) };
-            btnOrdenarId.Click += (s, e) => CargarTabla(_gestor.OrdenarBurbuja("id"));
-
-            Button btnEliminar = new Button { Text = "Eliminar", Location = new Point(415, 218), Size = new Size(100, 30) };
+            Button btnEliminar = CrearBoton("Eliminar", Color.FromArgb(220, 38, 38), 730, 192, 110);
             btnEliminar.Click += BtnEliminar_Click;
 
-            Button btnVerTodo = new Button { Text = "Ver Todo", Location = new Point(525, 218), Size = new Size(100, 30) };
-            btnVerTodo.Click += (s, e) => CargarTabla(_gestor.ObtenerComoArreglo());
+            Controls.AddRange(new Control[] { btnRegistrar, btnActualizar, btnBuscar, btnOrdenar, btnTodos, btnLimpiar, btnEliminar });
 
-            this.Controls.AddRange(new Control[] { btnBuscarDni, btnOrdenarNombre, btnOrdenarId, btnEliminar, btnVerTodo });
-
-            dgvSolicitudes = new DataGridView
+            // Tabla
+            dgvTabla = new DataGridView
             {
-                Location = new Point(20, 258),
-                Size = new Size(905, 270),
+                Location = new Point(20, 237),
+                Size = new Size(820, 250),
+                BackgroundColor = Color.White,
                 ReadOnly = true,
                 AllowUserToAddRows = false,
+                RowHeadersVisible = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
             };
-            dgvSolicitudes.CellClick += DgvSolicitudes_CellClick;
-            this.Controls.Add(dgvSolicitudes);
+            dgvTabla.CellClick += DgvTabla_CellClick;
+            Controls.Add(dgvTabla);
 
+            // Resumen inferior
             lblResumen = new Label
             {
-                Location = new Point(20, 538),
-                Size = new Size(905, 30),
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
+                Location = new Point(20, 497),
+                Size = new Size(820, 25),
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(30, 41, 59)
             };
-            this.Controls.Add(lblResumen);
+            Controls.Add(lblResumen);
+        }
+
+        private Button CrearBoton(string texto, Color color, int x, int y, int ancho)
+        {
+            Button btn = new Button
+            {
+                Text = texto,
+                Location = new Point(x, y),
+                Size = new Size(ancho, 30),
+                BackColor = color,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            return btn;
         }
 
         private void BtnRegistrar_Click(object sender, EventArgs e)
         {
-            string dni = txtDni.Text.Trim();
-            string nombre = txtNombre.Text.Trim();
-            string asunto = txtAsunto.Text.Trim();
-
-            if (!GestorSolicitudes.EsDniValido(dni))
+            if (!GestorSolicitudes.EsDniValido(txtDni.Text))
             {
-                MessageBox.Show("El DNI debe tener exactamente 8 dígitos numéricos.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Ingrese un DNI válido de 8 dígitos.");
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(txtNombre.Text) || string.IsNullOrWhiteSpace(txtAsunto.Text))
+            {
+                MessageBox.Show("Complete el nombre y el asunto.");
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(nombre) || string.IsNullOrWhiteSpace(asunto))
-            {
-                MessageBox.Show("Complete el nombre completo y el asunto.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            Solicitud creada = _gestor.Registrar(dni, nombre, asunto);
-            MessageBox.Show($"Solicitud registrada con ID: {creada.Id}", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            LimpiarCampos();
+            Solicitud s = _gestor.Registrar(txtDni.Text, txtNombre.Text, txtAsunto.Text);
+            MessageBox.Show($"Registrado con ID: {s.Id}");
+            Limpiar();
             CargarTabla(_gestor.ObtenerComoArreglo());
         }
 
         private void BtnActualizar_Click(object sender, EventArgs e)
         {
-            string id = txtId.Text.Trim();
-            if (string.IsNullOrWhiteSpace(id) && dgvSolicitudes.CurrentRow != null)
+            if (_gestor.ActualizarEstado(txtId.Text, cmbEstado.Text))
             {
-                id = dgvSolicitudes.CurrentRow.Cells["Id"].Value?.ToString();
-            }
-
-            string estado = cmbEstado.SelectedItem?.ToString();
-            if (_gestor.ActualizarEstado(id, estado))
-            {
-                MessageBox.Show("Estado actualizado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Estado actualizado.");
                 CargarTabla(_gestor.ObtenerComoArreglo());
             }
             else
             {
-                MessageBox.Show("Seleccione un expediente de la tabla para actualizar su estado.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Seleccione un registro de la tabla.");
             }
         }
 
-        private void BtnBuscarDni_Click(object sender, EventArgs e)
+        private void BtnBuscar_Click(object sender, EventArgs e)
         {
-            string dni = txtDni.Text.Trim();
-            if (string.IsNullOrWhiteSpace(dni))
+            if (string.IsNullOrWhiteSpace(txtDni.Text))
             {
-                MessageBox.Show("Ingrese un DNI para buscar.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Escriba el DNI en la casilla DNI para buscar.");
                 return;
             }
-
-            Solicitud[] encontrados = _gestor.BuscarPorDni(dni);
-            CargarTabla(encontrados);
+            CargarTabla(_gestor.BuscarPorDni(txtDni.Text));
         }
 
         private void BtnEliminar_Click(object sender, EventArgs e)
         {
-            string id = txtId.Text.Trim();
-            if (string.IsNullOrWhiteSpace(id) && dgvSolicitudes.CurrentRow != null)
+            if (_gestor.Eliminar(txtId.Text))
             {
-                id = dgvSolicitudes.CurrentRow.Cells["Id"].Value?.ToString();
-            }
-
-            if (string.IsNullOrWhiteSpace(id))
-            {
-                MessageBox.Show("Seleccione una solicitud para eliminar.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (_gestor.Eliminar(id))
-            {
-                MessageBox.Show("Solicitud eliminada.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                LimpiarCampos();
+                MessageBox.Show("Solicitud eliminada.");
+                Limpiar();
                 CargarTabla(_gestor.ObtenerComoArreglo());
             }
             else
             {
-                MessageBox.Show("No se pudo eliminar la solicitud.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Seleccione un registro de la tabla.");
             }
         }
 
-        private void DgvSolicitudes_CellClick(object sender, DataGridViewCellEventArgs e)
+        private void DgvTabla_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || dgvSolicitudes.Rows[e.RowIndex].DataBoundItem == null) return;
-
-            Solicitud sol = dgvSolicitudes.Rows[e.RowIndex].DataBoundItem as Solicitud;
-            if (sol != null)
+            if (e.RowIndex < 0) return;
+            if (dgvTabla.Rows[e.RowIndex].DataBoundItem is Solicitud s)
             {
-                txtId.Text = sol.Id;
-                txtDni.Text = sol.Dni;
-                txtNombre.Text = sol.NombreCompleto;
-                txtAsunto.Text = sol.Asunto;
-                if (cmbEstado.Items.Contains(sol.Estado))
-                {
-                    cmbEstado.SelectedItem = sol.Estado;
-                }
+                txtId.Text = s.Id;
+                txtDni.Text = s.Dni;
+                txtNombre.Text = s.NombreCompleto;
+                txtAsunto.Text = s.Asunto;
+                cmbEstado.SelectedItem = s.Estado;
             }
         }
 
-        private void CargarTabla(Solicitud[] datos)
+        private void CargarTabla(Solicitud[] lista)
         {
-            dgvSolicitudes.DataSource = null;
-            dgvSolicitudes.DataSource = datos ?? Array.Empty<Solicitud>();
-            ActualizarResumen();
-        }
+            dgvTabla.DataSource = null;
+            dgvTabla.DataSource = lista;
 
-        private void ActualizarResumen()
-        {
             Dictionary<string, int> r = _gestor.ObtenerResumenPorEstado();
-            lblResumen.Text = $"Resumen -> Pendiente: {r["Pendiente"]} | En trámite: {r["En trámite"]} | Observado: {r["Observado"]} | Aprobado: {r["Aprobado"]} | Rechazado: {r["Rechazado"]}";
+            lblResumen.Text = $"Pendiente: {r["Pendiente"]}  |  En trámite: {r["En trámite"]}  |  Observado: {r["Observado"]}  |  Aprobado: {r["Aprobado"]}  |  Rechazado: {r["Rechazado"]}";
         }
 
-        private void LimpiarCampos()
+        private void Limpiar()
         {
             txtId.Clear();
             txtDni.Clear();
             txtNombre.Clear();
             txtAsunto.Clear();
-            if (cmbEstado.Items.Count > 0) cmbEstado.SelectedIndex = 0;
+            cmbEstado.SelectedIndex = 0;
         }
     }
 }
