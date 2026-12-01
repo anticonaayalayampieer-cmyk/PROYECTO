@@ -4,19 +4,20 @@
 
 ---
 
-## 🎯 De qué va esto
+## Descripción
 
-Sistema para registrar y hacer seguimiento de trámites/documentos en una mesa de partes.
-Hecho en **C# (.NET 8)** con tres "caras":
-- **Consola** (`Ejecucion/`) — menú en terminal, puro `System.Console`
-- **GUI Windows Forms** (`GUI/`) — misma lógica, con DataGridView y botones bonitos
-- **PSeInt** (`PSeInt/MesaDePartesDigital.psc`) — pseudocódigo para algoritmo (burbuja, búsqueda lineal, validaciones)
+Sistema para registrar y realizar seguimiento de trámites y documentos en una mesa de partes.
+Implementado en **C# (.NET)** con tres interfaces:
 
-La idea era **separar la lógica de negocio** (`Biblioteca_Clases/`) de la presentación para reutilizarla en las tres versiones.
+- **Consola** (`Ejecucion/`) — menú en terminal usando `System.Console`.
+- **GUI Windows Forms** (`GUI/`) — interfaz gráfica con `DataGridView`.
+- **PSeInt** (`PSeInt/MesaDePartesDigital.psc`) — pseudocódigo del algoritmo (ordenamiento, búsqueda lineal y validaciones).
+
+La lógica de negocio está separada de la presentación en `Biblioteca_Clases/`, de modo que se reutiliza en las tres versiones.
 
 ---
 
-## 🏗️ Arquitectura (como la entiendo yo)
+## Arquitectura
 
 ```
 PROYECTO.sln
@@ -26,19 +27,20 @@ PROYECTO.sln
 │   └── Ordenamiento/           ← Strategy Pattern (Burbuja, Nativo .NET)
 ├── Ejecucion/                  ← Consola (Program.cs menú)
 ├── GUI/                        ← WinForms (FormPrincipal.cs)
-├── PSeInt/                     ← Pseudocódigo + capturas ejecución
-└── Biblioteca_Clases.Tests/    ← xUnit tests (CI ready)
+├── PSeInt/                     ← Pseudocódigo + capturas de ejecución
+└── Biblioteca_Clases.Tests/    ← Pruebas xUnit
 ```
 
-**Principios que intenté aplicar:**
-- **Single Responsibility**: `Solicitud` = datos, `GestorSolicitudes` = reglas + archivo
-- **Open/Closed**: Ordenamiento vía `IOrdenadorSolicitudes` (agregar algoritmos sin tocar Gestor)
-- **Dependency Inversion**: UI inyecta `GestorSolicitudes` (constructor), no lo crea estático
-- **DRY**: Validaciones (`EsDniValido`, `FormatearNombre`) son `static` y reusables en todo lado
+**Principios aplicados:**
+
+- **Single Responsibility**: `Solicitud` contiene datos; `GestorSolicitudes` concentra reglas de negocio y acceso a archivo.
+- **Open/Closed**: el ordenamiento se resuelve mediante `IOrdenadorSolicitudes`, permitiendo agregar algoritmos sin modificar el gestor.
+- **Dependency Inversion**: la interfaz de usuario recibe `GestorSolicitudes` por constructor.
+- **DRY**: las validaciones (`EsDniValido`, `FormatearNombre`) son `static` y reutilizables.
 
 ---
 
-## 🧠 Complejidad algorítmica (Big-O)
+## Complejidad algorítmica (Big-O)
 
 | Operación | Estructura | Complejidad | Notas |
 |-----------|------------|-------------|-------|
@@ -47,15 +49,15 @@ PROYECTO.sln
 | Buscar por DNI | Lineal | O(n) | Retorna `Solicitud[]` (puede haber varias por DNI) |
 | Actualizar estado | Lectura + reescritura | O(n) | Atómico: lee todo → modifica → escribe todo |
 | Eliminar | Lectura + reescritura | O(n) | Limpia `_idsEnSesion` también |
-| Ordenar Burbuja | Arreglo in-place | O(n²) | Didáctico, estable, early-exit optimizado |
+| Ordenar Burbuja | Arreglo in-place | O(n²) | Estable, con salida temprana optimizada |
 | Ordenar Nativo | `List.Sort` (Introsort) | O(n log n) | QuickSort + HeapSort + InsertionSort híbrido |
 | Resumen por estado | Un pase + Dictionary | O(n) | 5 claves fijas + dinámicas |
 
-> **Por qué Burbuja si es O(n²)?** Requisito didáctico del curso. En prod uso `OrdenadorNativo` (Strategy Pattern).
+> El algoritmo Burbuja se mantiene por requisito académico. Para uso productivo se dispone de `OrdenadorNativo` mediante Strategy Pattern.
 
 ---
 
-## 💾 Persistencia
+## Persistencia
 
 Archivo plano `solicitudes.txt` (UTF-8 sin BOM), formato CSV con **pipe `|`** como delimitador:
 
@@ -63,98 +65,107 @@ Archivo plano `solicitudes.txt` (UTF-8 sin BOM), formato CSV con **pipe `|`** co
 SOL-20261101120000-A1B2|12345678|Juan Pérez|Constancia de matrícula|01/11/2026 12:00:00|Pendiente
 ```
 
-- Pipes internos en datos se escapan a `/` (`LimpiarCampo`)
-- Lectura: `File.ReadAllLines` → `Solicitud.DesdeLinea`
-- Escritura atómica: `StreamWriter(append:false)` reescribe todo (actualizar/eliminar/ordenar)
-- Append: `StreamWriter(append:true)` solo para registrar nuevo
+- Los pipes internos se escapan a `/` (`LimpiarCampo`).
+- Lectura: `File.ReadAllLines` → `Solicitud.DesdeLinea`.
+- Escritura atómica: `StreamWriter(append:false)` reescribe todo (actualizar/eliminar/ordenar).
+- Append: `StreamWriter(append:true)` solo para registrar un nuevo registro.
 
 ---
 
-## ✅ Validaciones de dominio
+## Validaciones de dominio
 
-| Regla | Dónde | Qué pasa si falla |
-|-------|-------|-------------------|
+| Regla | Ubicación | Comportamiento si falla |
+|-------|-----------|-------------------------|
 | DNI = 8 dígitos numéricos | `GestorSolicitudes.EsDniValido` | `false` / MessageBox en UI |
 | Nombre/Asunto no vacío | `Registrar` + `FormatearNombre` | Trim + colapsa espacios dobles |
 | Estados permitidos | ComboBox (GUI) / validación manual (Consola) | `Pendiente`, `En trámite`, `Observado`, `Aprobado`, `Rechazado` |
-| ID único global | `GenerarIdUnico` + `HashSet` + check archivo | Bucle `do-while` hasta único |
+| ID único global | `GenerarIdUnico` + `HashSet` + verificación en archivo | Bucle `do-while` hasta obtener uno único |
 
 ---
 
-## 🧪 Tests (xUnit)
+## Pruebas (xUnit)
 
 ```
 Biblioteca_Clases.Tests/
-├── GestorSolicitudesTests.cs   ← CRUD, validaciones, burbuja legacy, resumen
+├── GestorSolicitudesTests.cs   ← CRUD, validaciones, ordenamiento legado, resumen
 └── OrdenamientoTests.cs        ← Strategy: Burbuja vs Nativo, Factory, estabilidad
 ```
 
-Correr:
+Ejecutar:
+
 ```bash
 dotnet test Biblioteca_Clases.Tests/Biblioteca_Clases.Tests.csproj
 ```
 
-Cobertura mental (no tool):
-- `EsDniValido`: 9 casos (válidos, inválidos, bordes, null)
-- `FormatearNombre`: 6 casos (espacios, null, vacío)
-- `GenerarIdUnico`: formato regex + 100 únicos seguidos
-- CRUD round-trip: registrar → leer → actualizar → eliminar
-- Burbuja: criterio nombre/id, estabilidad, vacío, 1 elemento
-- Nativo: mismo contrato, O(n log n)
-- Factory: strings case-insensitive, error algoritmo inválido
-- Integración: `GestorSolicitudes.Ordenar(IOrdenador)` + `OrdenarYGuardar`
+Cobertura de pruebas:
+
+- `EsDniValido`: 9 casos (válidos, inválidos, bordes, null).
+- `FormatearNombre`: 6 casos (espacios, null, vacío).
+- `GenerarIdUnico`: validación de formato por expresión regular + 100 identificadores consecutivos.
+- CRUD completo: registrar → leer → actualizar → eliminar.
+- Ordenamiento Burbuja: criterio nombre/id, estabilidad, arreglo vacío, un elemento.
+- Ordenamiento Nativo: mismo contrato de ordenamiento, O(n log n).
+- Factory: manejo case-insensitive y error ante algoritmo inválido.
+- Integración: `GestorSolicitudes.Ordenar(IOrdenador)` + `OrdenarYGuardar`.
 
 ---
 
-## 📚 Lo que aprendí (bitácora personal)
+## Registro de aprendizaje
 
-| Fecha | Qué hice | Qué me costó / Qué descubrí |
-|-------|----------|----------------------------|
-| 2026-11-15 | Versión monolítica en `PROYECTO/Program.cs` | Todo en `Main`, `static`, archivo hardcodeado, Burbuja con `List<Solicitud>` |
-| 2026-11-20 | Separé `Biblioteca_Clases` | Entendí **por qué** capas: testear sin UI, reusar en Consola + GUI + PSeInt |
-| 2026-11-22 | Porté a PSeInt | Arreglos paralelos (`ids[101]`, `nombres[101]`...) — dolor de cabeza mantener 6 arrays sincronizados; en C# `Solicitud[]` resuelve todo |
-| 2026-11-25 | HashSet para IDs únicos | Antes usaba `List.Contains` O(n); ahora O(1). Aprendí `StringComparer.OrdinalIgnoreCase` |
-| 2026-11-28 | Strategy Pattern ordenamiento | Vi `OrdenarBurbuja` hardcodeado y pensé "¿y si quiero QuickSort?". Creé `IOrdenadorSolicitudes`, `OrdenadorBurbuja`, `OrdenadorNativo`, `OrdenadorFactory`. **Open/Closed real**. |
-| 2026-11-30 | Tests xUnit | Primera vez con xUnit. `Theory` + `InlineData` para validaciones parametrizadas. `IDisposable` para limpiar archivo temporal por test. |
-| 2026-12-01 | Documentación + README | Escribir esto me obligó a ordenar ideas y ver huecos (falta paginación GUI, exportar CSV, logs) |
+| Fecha | Actividad | Resultado |
+|-------|-----------|-----------|
+| 2026-11-15 | Versión monolítica en `PROYECTO/Program.cs` | Toda la lógica en `Main`, `static`, archivo hardcodeado y ordenamiento con `List<Solicitud>`. |
+| 2026-11-20 | Separación de `Biblioteca_Clases` | Permite probar sin UI y reutilizar en Consola, GUI y PSeInt. |
+| 2026-11-22 | Implementación en PSeInt | Arreglos paralelos; se identificó la dificultad de mantener seis arreglos sincronizados frente a `Solicitud[]` en C#. |
+| 2026-11-25 | `HashSet` para IDs únicos | Se reemplazó `List.Contains` O(n) por búsqueda O(1) con `StringComparer.OrdinalIgnoreCase`. |
+| 2026-11-28 | Strategy Pattern de ordenamiento | Se abstrajo `OrdenarBurbuja` en `IOrdenadorSolicitudes`, `OrdenadorBurbuja`, `OrdenadorNativo` y `OrdenadorFactory`. |
+| 2026-11-30 | Pruebas con xUnit | Uso de `Theory`/`InlineData` para casos parametrizados e `IDisposable` para limpiar archivos temporales por prueba. |
+| 2026-12-01 | Documentación y README | La documentación permitió identificar trabajo pendiente: paginación en GUI, exportación CSV y registro de logs. |
 
 ---
 
-## 🚀 Cómo correr
+## Ejecución
 
 ### Requisitos
-- .NET 8 SDK
-- Windows (para GUI WinForms) — Consola y Tests corren en Linux/Mac también
+
+- .NET 8 SDK.
+- Windows para la GUI WinForms; Consola y pruebas también se ejecutan en Linux/Mac.
 
 ### Consola
+
 ```bash
 cd Ejecucion
 dotnet run
 ```
 
 ### GUI
+
 ```bash
 cd GUI
 dotnet run
 ```
-> Necesita `san_ramon.png` en `bin/Debug/net8.0-windows/` (ya está en repo).
 
-### Tests
+> Requiere `san_ramon.png` en `bin/Debug/net8.0-windows/` (incluido en el repositorio).
+
+### Pruebas
+
 ```bash
 dotnet test Biblioteca_Clases.Tests/Biblioteca_Clases.Tests.csproj
 ```
 
 ### PSeInt
-Abrir `PSeInt/MesaDePartesDigital.psc` en PSeInt → F9 (ejecutar).
+
+Abrir `PSeInt/MesaDePartesDigital.psc` en PSeInt y ejecutar.
 
 ---
 
-## 📂 Estructura de carpetas reales
+## Estructura de carpetas
 
 ```
 PROYECTO/
 ├── PROYECTO.sln
-├── README.md                    ← ESTE ARCHIVO
+├── README.md
+├── BITACORA.md
 ├── Biblioteca_Clases/
 │   ├── Biblioteca_Clases.csproj
 │   ├── Solicitud.cs
@@ -179,29 +190,28 @@ PROYECTO/
 │   └── san_ramon.png
 └── PSeInt/
     ├── MesaDePartesDigital.psc
-    ├── imagenes diagrama de frujo/   ← diagramas de flujo (draw.io / screenshots)
-    └── Capturas de Pseudocodigo ejecutandose/  ← evidencias corrida
+    ├── imagenes diagrama de frujo/
+    └── Capturas de Pseudocodigo ejecutandose/
 ```
 
 ---
 
-## 🔮 Próximos pasos (si tuviera más tiempo)
+## Trabajo futuro
 
-1. **Paginación en GUI** — `DataGridView` virtual mode para 10k+ registros
-2. **Exportar CSV/Excel** — `EPPlus` o `CsvHelper`
-3. **Filtros por fecha/estado** — `DateTimePicker` + ComboBox en toolbar
-4. **Logging** — `Serilog` a archivo + consola
-5. **CI/CD** — GitHub Actions: `dotnet build` + `dotnet test` en push
-6. **Migración a SQLite** — `Microsoft.Data.Sqlite` para consultas SQL reales
-7. **API REST** — `ASP.NET Core Minimal API` + Swagger
-
----
-
-## 📄 Licencia / Uso
-
-Proyecto académico — uso libre para aprendizaje.  
-Si te sirve algo, ¡genial! Si encuentras bugs, avísame.
+1. **Paginación en GUI** — `DataGridView` en modo virtual para grandes volúmenes de registros.
+2. **Exportación CSV/Excel** — mediante `EPPlus` o `CsvHelper`.
+3. **Filtros por fecha y estado** — `DateTimePicker` y ComboBox en la barra de herramientas.
+4. **Registro de logs** — `Serilog` a archivo y consola.
+5. **CI/CD** — GitHub Actions con `dotnet build` y `dotnet test` en cada push.
+6. **Migración a SQLite** — `Microsoft.Data.Sqlite` para consultas SQL.
+7. **API REST** — `ASP.NET Core Minimal API` con Swagger.
 
 ---
 
-*Hecho con ❤️, café y muchas horas de debug — 2026-2*
+## Licencia y uso
+
+Proyecto académico de uso libre para fines de aprendizaje.
+
+---
+
+*2026-2*
