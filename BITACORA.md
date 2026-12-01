@@ -1,199 +1,270 @@
-# Bitácora de Aprendizaje — Mesa de Partes Digital
+# Bitácora del Proyecto — Mesa de Partes Digital
 
-> Registro de decisiones, incidencias técnicas y transferencia de conocimiento del proyecto.
-> Formato: fecha | actividad | resultado y aprendizajes.
-
----
-
-## 2026-11-15 — Versión 0.1 (implementación monolítica)
-
-**Actividad:**
-Implementación completa en `PROYECTO/Program.cs`: método `Main` de aproximadamente 500 líneas, clase `Solicitud` anidada, miembros `static` y ruta de archivo `"solicitudes.txt"` fija.
-
-**Aprendizajes:**
-- `File.AppendText` agrega contenido al final; `new StreamWriter(ruta, false)` trunca el archivo.
-- `Guid.NewGuid().ToString("N").Substring(0, 4)` produce un sufijo hexadecimal de cuatro caracteres.
-- `DateTime.Now.ToString("yyyyMMddHHmmss")` genera una marca de tiempo ordenable lexicográficamente.
-- El ordenamiento de burbuja sobre `List<Solicitud>` es simple de implementar, pero de complejidad O(n²).
-
-**Dificultades:**
-- Cada verificación requería compilar y ejecutar la consola.
-- No era posible probar `EsDniValido` de forma aislada del menú.
-- La reutilización en la GUI implicaba duplicar código.
+> Documento de registro de decisiones, hallazgos de campo, diseño algorítmico, pruebas y aprendizaje.
+> La información proviene del informe técnico del proyecto (Periodo 2026-2).
 
 ---
 
-## 2026-11-20 — Versión 1.0 (separación en capas)
+## 1. Datos generales
 
-**Actividad:**
-Creación del proyecto `Biblioteca_Clases` (Class Library). Se trasladaron `Solicitud` y `GestorSolicitudes`.
-`Ejecucion/Program.cs` instancia `GestorSolicitudes` y delega las operaciones.
-`GUI/FormPrincipal` recibe la instancia por constructor.
+| Campo | Detalle |
+|-------|---------|
+| Proyecto | Sistema de Mesa de Partes Digital |
+| Institución | I.E. Emblemática San Ramón de Cajamarca |
+| Curso | Fundamentos de Programación (CIIN1205P) |
+| Periodo | 2026-2 |
+| Tipo de entrega | Informe técnico y evaluación final |
 
-**Aprendizajes:**
-- Inyección de dependencias manual: `readonly GestorSolicitudes _gestor = new(...);` en la interfaz de usuario.
-- `HashSet<string>` con `StringComparer.OrdinalIgnoreCase` para garantizar unicidad de IDs en O(1).
-- `ObtenerComoArreglo()` retorna una copia defensiva mediante `Array.Copy`, evitando mutaciones externas del estado interno.
-- `GuardarArreglo` centraliza la escritura atómica del archivo.
-
-**Dificultades:**
-- Configuración de referencias entre proyectos (`dotnet add reference`).
-- La GUI requirió `<UseWindowsForms>true</UseWindowsForms>` en el archivo de proyecto.
-- PSeInt no admite archivos ni clases; los algoritmos se reescribieron con arreglos paralelos.
+El objetivo del proyecto es reemplazar el registro y seguimiento manual de trámites por un prototipo estructurado que garantice persistencia, validación y trazabilidad de los expedientes.
 
 ---
 
-## 2026-11-22 — Implementación en PSeInt
+## 2. Contexto y diagnóstico del problema
 
-**Actividad:**
-Archivo `MesaDePartesDigital.psc` con seis arreglos paralelos: `ids[101]`, `dnis[101]`, `nombres[101]`, `asuntos[101]`, `fechas[101]`, `estados[101]`.
-Subprocesos: `RegistrarSolicitud`, `ListarSolicitudes`, `BuscarPorDni`, `ActualizarEstado`, `EliminarSolicitud`, `OrdenarSolicitudes`, `VerResumen`.
-Funciones auxiliares: `EsDniValido`, `EsEstadoValido`, `FormatearCorrelativo`, `DebeIntercambiar`, `Pausa`.
+### 2.1 Proceso observado
 
-**Aprendizajes:**
-- Los arreglos paralelos incrementan la complejidad de mantenimiento: eliminar un registro exige desplazar manualmente seis arreglos.
-- PSeInt utiliza índices basados en uno por defecto; por ello se dimensiona a `[101]` para que el índice 100 sea válido.
-- Al no disponer de reloj del sistema, la fecha se define mediante la constante `fechaSistema`.
-- La validación de DNI recorre los caracteres y verifica que cada uno esté en el rango `"0"` a `"9"`.
+Durante la visita de campo del 28/10/2026 se verificó que la recepción, registro y seguimiento documentario se realizan de forma manual mediante libros físicos, fichas de papel y archivadores. El flujo consta de seis pasos:
 
-**Transferencia:**
-La lógica de `EsDniValido`, `FormatearNombre` y `DebeIntercambiar` es equivalente a la implementación en C#; únicamente cambia la sintaxis.
+1. Redacción manual del trámite por el solicitante.
+2. Reunión de anexos físicos.
+3. Atención presencial en ventanilla.
+4. Transcripción manual de los datos en el libro de registro.
+5. Entrega de cargo sellado y firmado.
+6. Archivo y derivación manual a las áreas correspondientes, sin registro digital centralizado.
 
----
+### 2.2 Métricas obtenidas
 
-## 2026-11-25 — Interfaz gráfica WinForms
+| Indicador | Valor observado |
+|-----------|-----------------|
+| Tiempo promedio de búsqueda de expedientes | Más de 15 minutos |
+| Reportes de extravío temporal | 70 % |
+| Registro digital centralizado | Inexistente |
+| Consulta inmediata de estado | Inexistente |
 
-**Actividad:**
-Implementación de `FormPrincipal.cs` sin diseñador visual.
-`dgvTabla.DataSource = lista` aplica DataBinding sobre las propiedades públicas de `Solicitud`.
-El evento `CellClick` completa los controles `txtId`, `txtDni`, `txtNombre`, `txtAsunto` y `cmbEstado`.
+### 2.3 Análisis causa-efecto
 
-**Aprendizajes:**
-- `DataGridView.AutoSizeColumnsMode = Fill` distribuye el ancho de las columnas.
-- `SelectionMode = FullRowSelect` y `ReadOnly = true` evitan ediciones accidentales.
-- `ComboBox.DropDownStyle = DropDownList` restringe la selección al catálogo de estados.
-- `PictureBox.SizeMode = Zoom` mantiene la proporción del escudo institucional.
-- `Application.EnableVisualStyles()` en `Program.cs` habilita el estilo visual del sistema.
-
-**Dificultades:**
-- `san_ramon.png` no se copiaba al directorio de salida; se configuró `Copy if newer` en el proyecto.
-- Se optó por heredar directamente de `Form` en lugar de `UserControl`.
+Se aplicó un diagrama de Ishikawa organizando las causas en cinco familias: métodos y materiales, tecnología, mano de obra, medición y control, y entorno. La conclusión fue que la ineficiencia es sistémica: el flujo manual se combina con la ausencia de un sistema local, la sobrecarga del personal, la falta de códigos y estados, y la dependencia de una red inestable. La solución debía atacar varias causas a la vez.
 
 ---
 
-## 2026-11-28 — Patrón Strategy para ordenamiento
+## 3. Delimitación del sistema
 
-**Actividad:**
-Se identificó que `OrdenarBurbuja(string criterio)` estaba acoplado a un único algoritmo.
-Se creó la carpeta `Ordenamiento/` con:
-- `IOrdenadorSolicitudes` (interfaz).
-- `OrdenadorBurbuja` (O(n²), estable).
-- `OrdenadorNativo` (usa `List.Sort`, Introsort O(n log n)).
-- `OrdenadorFactory.Crear("burbuja"|"nativo", "id"|"nombre")`.
+### 3.1 Entradas
 
-Se agregaron a `GestorSolicitudes`:
-- `Ordenar(IOrdenadorSolicitudes)`, conforme al principio Open/Closed.
-- `OrdenarYGuardar(IOrdenadorSolicitudes)`, para uso desde la interfaz de usuario.
-- `OrdenarBurbuja(string)` marcado como `[Obsolete]`, delegando en `OrdenadorBurbuja`.
+- DNI del solicitante (validado a 8 dígitos numéricos).
+- Nombres y apellidos completos.
+- Asunto o descripción del trámite.
+- Criterio de búsqueda o filtro.
+- Nuevo estado del expediente.
 
-**Aprendizajes:**
-- El patrón Strategy permite intercambiar el algoritmo en tiempo de ejecución sin condicionales en el cliente.
-- `Array.Sort` y `List.Sort` implementan algoritmos no estables; para garantizar estabilidad se requeriría una implementación propia de MergeSort.
-- `OrdenadorFactory` corresponde a una Simple Factory, suficiente para el alcance del proyecto.
-- Agregar un nuevo algoritmo implica crear una clase, sin modificar `GestorSolicitudes`.
+### 3.2 Procesos
 
-**Transferencia:**
-Se aplicó un patrón GoF estudiado en teoría a una implementación concreta.
+- Validación de formato y obligatoriedad de campos.
+- Generación automática de código único y fecha/hora de registro.
+- Asignación inicial del estado `Pendiente`.
+- Filtrado de la lista de pendientes.
+- Búsqueda secuencial.
+- Ordenamiento lógico.
+- Lectura y escritura persistente en `solicitudes.txt`.
 
----
+### 3.3 Salidas
 
-## 2026-11-30 — Pruebas unitarias con xUnit
-
-**Actividad:**
-Creación del proyecto `Biblioteca_Clases.Tests` con xUnit y `coverlet.collector`.
-La clase `GestorSolicitudesTests` implementa `IDisposable`; cada prueba utiliza un archivo temporal único generado con `Guid.NewGuid()`.
-Se agregó el método auxiliar `SembrarDatos()` para poblar cuatro registros.
-
-Pruebas principales:
-- `Theory` e `InlineData` para `EsDniValido` (9 casos) y `FormatearNombre` (6 casos).
-- `GenerarIdUnico`: validación por expresión regular `^SOL-\d{14}-[A-F0-9]{4}$` y generación de 100 identificadores consecutivos.
-- Operaciones CRUD completas.
-- Comparación entre Burbuja y Nativo: mismo contrato, distinta complejidad.
-- Estabilidad del ordenamiento Burbuja con nombres duplicados.
-- Factory: manejo case-insensitive y error ante algoritmo inválido.
-
-**Aprendizajes:**
-- En xUnit, `Dispose()` se ejecuta al finalizar cada prueba, ya que se crea una instancia por prueba.
-- `Path.GetTempPath()` junto con `Guid` garantiza aislamiento sin limpieza manual.
-- `Theory`/`InlineData` evita duplicar pruebas para casos límite.
-- `Assert.Matches` permite validar formatos mediante expresiones regulares.
-- `coverlet` genera `coverage.json` para identificar líneas no cubiertas.
-
-**Dificultades:**
-- `dotnet test` no detectaba las pruebas; faltaba `<IsTestProject>true</IsTestProject>` en el proyecto.
-- Omisión de `using System.IO;` en `OrdenamientoTests.cs`.
+- Confirmaciones de registro o mensajes de error.
+- Vista de trámites pendientes.
+- Reportes tabulados de solicitudes.
+- Resultados de búsqueda por DNI.
+- Actualización de estados.
+- Archivo persistente actualizado.
 
 ---
 
-## 2026-12-01 — Documentación técnica
+## 4. Requerimientos del sistema
 
-**Actividad:**
-Redacción de `README.md` (arquitectura, complejidad, persistencia, validaciones, pruebas y trabajo futuro).
-Redacción de esta bitácora.
-Incorporación de comentarios XML en `Solicitud.cs`, `GestorSolicitudes.cs` y `Ordenamiento/*.cs`.
+| Código | Requerimiento |
+|--------|---------------|
+| RF-01 | Registro validado: DNI de 8 dígitos, nombre y asunto no vacíos. |
+| RF-02 | Identificador y fecha automáticos; estado inicial `Pendiente`. |
+| RF-03 | Lista de pendientes filtrada por estado. |
+| RF-04 | Listado general y búsqueda por DNI. |
+| RF-05 | Actualización de estado, ordenamiento y eliminación con respaldo en archivo. |
+| RNF-01 | Persistencia local sin motores externos ni internet. |
+| RNF-02 | Resiliencia ante entradas inválidas y reutilización de la lógica en consola y GUI. |
 
-**Aprendizajes:**
-- Multi-targeting: la librería se compila para `net472` (Consola y GUI) y `net8.0` (pruebas), mediante `<TargetFrameworks>`.
-- La documentación de la complejidad de cada método evidenció que `Eliminar` combina `GuardarArreglo` O(n) con `HashSet.Remove` O(1), resultando O(n).
-- Se diferenció la documentación XML (contrato público) de los comentarios internos (justificación de decisiones).
-
----
-
-## Resumen de transferencia de conocimiento
-
-| Conocimiento de origen | Aplicación en el proyecto | Evidencia |
-|------------------------|---------------------------|-----------|
-| Estructuras de datos (HashSet O(1)) | `_idsEnSesion` para unicidad de IDs | `GestorSolicitudes.cs` |
-| Algoritmia (Burbuja O(n²), Introsort O(n log n)) | `OrdenadorBurbuja` frente a `OrdenadorNativo` | `Ordenamiento/*.cs` |
-| Patrones GoF (Strategy, Simple Factory) | `IOrdenadorSolicitudes` y `OrdenadorFactory` | `Ordenamiento/*.cs` |
-| Principios SOLID (SRP, OCP, DIP) | Capas, inyección e interfaz de ordenamiento | Arquitectura general |
-| Pruebas (xUnit, Theory, patrón Dispose) | `Biblioteca_Clases.Tests` | `*.Tests.cs` |
-| Pseudocódigo a código | PSeInt a C# (algoritmos equivalentes) | `MesaDePartesDigital.psc` y `GestorSolicitudes.cs` |
-| DataBinding WinForms | `dgvTabla.DataSource = lista` | `FormPrincipal.cs` |
-| Serialización CSV propia | `ToString` y `DesdeLinea` con escape de `|` | `Solicitud.cs` |
+La lista de pendientes técnicos quedó cerrada con la validación funcional del 30/11/2026, las evidencias fotográficas y la declaración de uso de IA.
 
 ---
 
-## Oportunidades identificadas
+## 5. Alternativas y solución seleccionada
 
-| Oportunidad | Estado | Justificación |
-|-------------|--------|---------------|
-| Pruebas unitarias | Completado | Permiten refactorizar el ordenamiento con seguridad. |
-| Patrón Strategy para ordenamiento | Completado | El algoritmo fijo incumplía el principio Open/Closed. |
-| Documentación técnica | Completado | El README y la bitácora registran las decisiones de diseño. |
-| Separación real en capas | Completado | La implementación monolítica no era reutilizable en GUI ni PSeInt. |
-| HashSet frente a List para unicidad | Completado | `List.Contains` implicaba O(n) innecesario. |
-| DataBinding frente a llenado manual | Completado | `DataSource` reduce código repetitivo. |
-| Paginación en GUI | Pendiente | `DataGridView` carga todos los registros en memoria. |
-| Exportación CSV/PDF | Pendiente | Requisito habitual de una mesa de partes. |
-| Registro de logs estructurado | Pendiente | `Console.WriteLine` no es adecuado para producción. |
-| Integración continua (GitHub Actions) | Pendiente | Automatizar compilación y pruebas en cada envío. |
+### 5.1 Alternativas evaluadas
 
----
+- **Alternativa 1 — Gestión en memoria volátil:** rápida, pero pierde todos los registros al cerrar la aplicación.
+- **Alternativa 2 — Desarrollo propio con persistencia en archivo plano:** código propio en C# estructurado en clases y módulos, persistencia real en disco, bajo consumo y operación sin internet.
+- **Alternativa 3 — Solución tercerizada (SaaS):** despliegue rápido, pero con costos elevados, dependencia de internet y pérdida de control algorítmico.
 
-## Conclusión
+### 5.2 Comparación
 
-El proyecto evolucionó desde un único archivo de aproximadamente 500 líneas hasta una solución con:
-- Tres aplicaciones (Consola, GUI y pruebas) y una librería compartida.
-- Pseudocódigo equivalente en PSeInt.
-- Arquitectura en capas con principios SOLID.
-- Patrón Strategy para el ordenamiento.
-- Pruebas unitarias con cobertura de casos límite.
-- Documentación técnica (README y bitácora).
+| Criterio | Alternativa 1 | Alternativa 2 (seleccionada) | Alternativa 3 |
+|----------|---------------|------------------------------|----------------|
+| Persistencia | Inexistente | Permanente en disco local | En servidores del proveedor |
+| Infraestructura | Mínima | Mínima, sin internet | Internet estable y hosting |
+| Costo | S/ 0.00 (no viable) | Desarrollo propio (referencia S/ 1,800.00) | S/ 3,500.00 a S/ 6,000.00 o suscripción mensual |
+| Control | Alto | Total | Bajo |
 
-El principal resultado fue comprender la justificación de la separación de responsabilidades. Cada refactorización (monolítico a capas, Strategy y pruebas) atendió una necesidad concreta del proyecto.
+### 5.3 Justificación
+
+Se seleccionó la Alternativa 2 porque conserva los expedientes en disco, funciona en equipos administrativos básicos sin internet, evita costos de licenciamiento y permite aplicar los fundamentos de programación modular.
 
 ---
 
-*Bitácora sujeta a actualización en cada iteración.*
+## 6. Diseño algorítmico
+
+### 6.1 Arquitectura modular
+
+La lógica se dividió en tres responsabilidades:
+
+1. Modelado de la entidad `Solicitud` y serialización en texto plano.
+2. Operaciones de validación, registro, listado, búsqueda, actualización, eliminación y ordenamiento en `GestorSolicitudes`.
+3. Capas de interacción con el usuario: consola e interfaz gráfica.
+
+### 6.2 Algoritmos implementados
+
+| Operación | Estrategia | Complejidad |
+|-----------|------------|-------------|
+| Registro | Validación con `Repetir-Hasta Que` y campos obligatorios | O(1) |
+| Búsqueda por DNI | Búsqueda secuencial | O(n) |
+| Ordenamiento | Método de la burbuja por nombre o ID | O(n²) |
+| Actualización | Búsqueda por ID y validación de catálogo de estados | O(n) |
+| Eliminación | Búsqueda y desplazamiento de elementos | O(n) |
+| Resumen por estado | Conteo en un recorrido | O(n) |
+
+### 6.3 Correspondencia con PSeInt
+
+El archivo `MesaDePartesDigital.psc` mantiene correspondencia uno a uno con los módulos del proyecto en C#: registro, listado, búsqueda, actualización, eliminación, ordenamiento y resumen, además de las funciones auxiliares de validación y formateo.
+
+---
+
+## 7. Implementación y control de versiones
+
+### 7.1 Repositorio
+
+Se configuró un repositorio remoto en GitHub con Git, junto con archivos `.gitignore` y `.gitattributes` para Visual Studio. Esto permitió mantener trazabilidad de los cambios y trabajo colaborativo.
+
+### 7.2 Organización de la solución en C#
+
+| Proyecto | Contenido |
+|----------|-----------|
+| `Biblioteca_Clases` | `Solicitud.cs` y `GestorSolicitudes.cs`: modelo, validaciones, ordenamiento y persistencia. |
+| `Ejecucion` | Interfaz de consola interactiva con menú cíclico y control de excepciones. |
+| `GUI` | Interfaz de escritorio en Windows Forms con identidad institucional. |
+| `PROYECTO` | Proyecto base de pruebas estructuradas y manejo de arreglos. |
+
+La separación aplica el principio de responsabilidad única y permite que la misma lógica sea consumida por dos interfaces distintas.
+
+### 7.3 Elementos clave del código
+
+- Serialización con delimitador `|` y escape del carácter dentro de los campos.
+- Validación de DNI y de campos obligatorios.
+- Generación de identificador único `SOL-YYYYMMDDHHmmss`.
+- Persistencia con `StreamWriter` y `File.ReadAllLines`.
+
+---
+
+## 8. Validación y pruebas
+
+### 8.1 Prueba con usuario final
+
+El 30/11/2026 se realizó una sesión práctica en la Secretaría de la institución. La secretaria encargada operó el sistema en un entorno de prueba aislado con registros simulados, sin alterar la documentación oficial. Se verificó la facilidad de uso, la claridad de los mensajes de validación y la rapidez de consulta frente al cuaderno físico.
+
+### 8.2 Casos de prueba ejecutados
+
+| ID | Caso | Resultado |
+|----|------|-----------|
+| CP-01 | Registro válido | Registrado y persistido correctamente. |
+| CP-02 | DNI inválido | Rechaza el ingreso y solicita reintento. |
+| CP-03 | Campo vacío | Bloquea el registro y exige texto válido. |
+| CP-04 | Búsqueda por DNI | Localización en menos de un segundo o aviso de ausencia. |
+| CP-05 | Prueba de usuario final | Operación intuitiva completada sin asistencia técnica. |
+| CP-06 | Delimitador en el asunto | El carácter `|` se reemplaza y el registro se lee correctamente. |
+| CP-07 | Texto en opción numérica | Muestra error y continúa sin cerrar el programa. |
+| CP-08 | Archivo inexistente o vacío | Inicia con lista vacía y permite registrar. |
+| CP-09 | Eliminación y ordenamiento | Elimina sin dejar huecos y ordena sin perder registros. |
+
+### 8.3 Incidencias corregidas
+
+1. El ingreso del carácter delimitador `|` en el asunto alteraba la lectura con `Split('|')`; se corrigió reemplazándolo por `-`.
+2. El ingreso de texto en opciones numéricas generaba excepciones; se corrigió con `int.TryParse()` en los bucles de control.
+3. Se verificó el arranque con archivo inexistente o vacío.
+4. Se verificó la eliminación con desplazamiento y el ordenamiento posterior.
+
+---
+
+## 9. Aprendizaje autónomo y transferencia de conocimiento
+
+### 9.1 Estrategia de aprendizaje
+
+El equipo aplicó descomposición modular, experimentación controlada y revisión cruzada. El problema se dividió en cuatro responsabilidades (modelo, persistencia, consola y GUI), cada una resuelta por separado y luego integrada con datos simulados. Se consultó la documentación oficial de .NET y se usó la retroalimentación entre pares.
+
+### 9.2 Oportunidad detectada de forma autónoma
+
+Durante la prueba de usabilidad se identificó que la interfaz de consola obligaba al personal administrativo a recordar códigos y rutas. El equipo concluyó que la adopción dependía de una interfaz gráfica con etiquetas visibles, botones y mensajes claros. Esta decisión surgió del análisis de la prueba y no de una indicación del docente. En consecuencia, se separó la lógica en una biblioteca reutilizable, se construyó la GUI en Windows Forms y se mantuvo la consola como respaldo para pruebas.
+
+### 9.3 Conocimientos incorporados
+
+| Conocimiento | Aplicación |
+|--------------|------------|
+| Bibliotecas de clases (.dll) | Reutilización de `Solicitud` y `GestorSolicitudes` en consola y GUI. |
+| Programación orientada a eventos y Windows Forms | Uso de `TextBox`, `DataGridView` y `MessageBox`. |
+| Persistencia con `System.IO` | `StreamWriter`, `File.ReadAllLines` y serialización con delimitador. |
+| Control de versiones con Git y GitHub | Trazabilidad de commits y trabajo colaborativo. |
+| Traducción de pseudocódigo a C# | Arreglos paralelos y ordenamiento de burbuja. |
+
+### 9.4 Marco normativo y ético
+
+El proyecto se alinea con la Ley N.° 31170 (mesas de partes digitales) y el Decreto Legislativo N.° 1412 (Gobierno Digital). La validación con el personal administrativo se realizó en un entorno de prueba aislado con datos ficticios, respetando la Ley N.° 29733 de Protección de Datos Personales.
+
+---
+
+## 10. Principios de ingeniería aplicados
+
+| Principio | Aplicación en el proyecto |
+|-----------|---------------------------|
+| Lógica proposicional y álgebra booleana | Validación de DNI y campos obligatorios. |
+| Estructuras lineales y análisis algorítmico | Búsqueda secuencial O(n) y ordenamiento burbuja O(n²). |
+| Ingeniería de software modular | Separación entre lógica de negocio y presentación. |
+| Análisis causa-efecto | Diagrama de Ishikawa para priorizar causas raíz. |
+| Teoría de colas | Modelado de la ventanilla única y los cuellos de botella. |
+| Medición y control | Indicadores de línea base y comparación con el prototipo. |
+
+---
+
+## 11. Conclusiones
+
+- El prototipo agiliza el registro y la consulta de expedientes, reduciendo los tiempos de búsqueda de más de 15 minutos a menos de un segundo.
+- La arquitectura modular en C# con persistencia en archivo plano resuelve la pérdida de información sin requerir internet ni asumir costos de tercerización.
+- El análisis causa-efecto permitió orientar la solución hacia la persistencia, la validación y la trazabilidad, y no solo hacia la digitalización del formulario.
+
+---
+
+## 12. Recomendaciones y trabajo futuro
+
+1. Migrar el almacenamiento en archivo plano hacia un motor relacional local (SQLite o SQL Server) conforme aumente el volumen histórico.
+2. Incorporar notificaciones electrónicas por correo ante cambios de estado, conforme a la Ley N.° 31170.
+3. Añadir paginación en la interfaz gráfica y exportación de reportes.
+4. Incorporar registro de logs y pruebas automatizadas en integración continua.
+
+---
+
+## 13. Cronología del proyecto
+
+| Periodo | Actividad | Resultado |
+|---------|-----------|-----------|
+| Semana 10 | Levantamiento de información, delimitación y diseño preliminar en PSeInt | Repositorio configurado y rutinas iniciales de registro, listado y búsqueda. |
+| Semanas 11-12 | Ordenamiento, actualización, eliminación y biblioteca de clases | `Biblioteca_Clases` operativa con persistencia en archivo plano. |
+| Semanas 13-14 | Interfaz gráfica y prueba piloto con la secretaría | `FormPrincipal.cs` validado en entorno de prueba. |
+| Semanas 15-16 | Consolidación del informe, anexos y presentación | Informe final, repositorio verificado y sustentación. |
+
+---
+
+*Bitácora sujeta a actualización en cada iteración del proyecto.*
 *2026-2*
