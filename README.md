@@ -1,6 +1,6 @@
 # Mesa de Partes Digital - Colegio San Ramón
 
-> Proyecto final de curso — **David** — 2026
+> Proyecto final de curso — 2026-2
 
 ---
 
@@ -204,4 +204,4 @@ Si te sirve algo, ¡genial! Si encuentras bugs, avísame.
 
 ---
 
-*Hecho con ❤️, café y muchas horas de debug — David, 2026*
+*Hecho con ❤️, café y muchas horas de debug — 2026-2*
