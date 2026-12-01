@@ -1,202 +1,199 @@
 # Bitácora de Aprendizaje — Mesa de Partes Digital
 
-> Registro informal de decisiones, errores, descubrimientos y transferencia de conocimiento.
-> Formato: fecha | qué hice | qué aprendí / qué costó / cómo lo resolví
+> Registro de decisiones, incidencias técnicas y transferencia de conocimiento del proyecto.
+> Formato: fecha | actividad | resultado y aprendizajes.
 
 ---
 
-## 2026-11-15 — Versión 0.1 (Monolito)
+## 2026-11-15 — Versión 0.1 (implementación monolítica)
 
-**Qué hice:**  
-Todo en `PROYECTO/Program.cs`: `Main` de 500 líneas, `Solicitud` clase anidada, `static` everywhere, archivo hardcodeado `"solicitudes.txt"`.
+**Actividad:**
+Implementación completa en `PROYECTO/Program.cs`: método `Main` de aproximadamente 500 líneas, clase `Solicitud` anidada, miembros `static` y ruta de archivo `"solicitudes.txt"` fija.
 
-**Qué aprendí:**  
-- `File.AppendText` vs `new StreamWriter(ruta, false)` — uno appendea, el otro trunca.
-- `Guid.NewGuid().ToString("N").Substring(0,4)` da 4 hex chars para sufijo único.
-- `DateTime.Now.ToString("yyyyMMddHHmmss")` timestamp sortable lexicográficamente.
-- Burbuja en `List<Solicitud>` con `lista[i]` y `lista[i+1]` — fácil pero O(n²).
+**Aprendizajes:**
+- `File.AppendText` agrega contenido al final; `new StreamWriter(ruta, false)` trunca el archivo.
+- `Guid.NewGuid().ToString("N").Substring(0, 4)` produce un sufijo hexadecimal de cuatro caracteres.
+- `DateTime.Now.ToString("yyyyMMddHHmmss")` genera una marca de tiempo ordenable lexicográficamente.
+- El ordenamiento de burbuja sobre `List<Solicitud>` es simple de implementar, pero de complejidad O(n²).
 
-**Qué costó:**  
-- Probar requería compilar y correr consola cada cambio.
-- No podía testear `EsDniValido` sin menú.
-- Copiar-paste a GUI = duplicación de código.
-
----
-
-## 2026-11-20 — Versión 1.0 (Capas: Biblioteca_Clases)
-
-**Qué hice:**  
-Creé proyecto `Biblioteca_Clases` (Class Library). Moví `Solicitud` + `GestorSolicitudes`.  
-`Ejecucion/Program.cs` ahora solo hace `new GestorSolicitudes()` y llama métodos.  
-`GUI/FormPrincipal` inyecta `GestorSolicitudes` en constructor.
-
-**Qué aprendí:**  
-- **Dependency Injection manual**: `readonly GestorSolicitudes _gestor = new(...);` en UI.
-- `HashSet<string>` con `StringComparer.OrdinalIgnoreCase` para IDs únicos case-insensitive O(1).
-- `ObtenerComoArreglo()` retorna **copia defensiva** (`Array.Copy`) — evita que UI mutice estado interno.
-- `GuardarArreglo` centraliza escritura atómica (trunca + escribe todo).
-
-**Qué costó:**  
-- Entender `project reference` (`dotnet add reference ../Biblioteca_Clases`).
-- `GUI` necesitaba `<UseWindowsForms>true</UseWindowsForms>` en csproj.
-- `PSeInt` no tiene archivos ni clases → tuve que reescribir algos con arreglos paralelos.
+**Dificultades:**
+- Cada verificación requería compilar y ejecutar la consola.
+- No era posible probar `EsDniValido` de forma aislada del menú.
+- La reutilización en la GUI implicaba duplicar código.
 
 ---
 
-## 2026-11-22 — PSeInt (Algoritmia pura)
+## 2026-11-20 — Versión 1.0 (separación en capas)
 
-**Qué hice:**  
-`MesaDePartesDigital.psc` con 6 arreglos paralelos: `ids[101]`, `dnis[101]`, `nombres[101]`, `asuntos[101]`, `fechas[101]`, `estados[101]`.  
-Subprocesos: `RegistrarSolicitud`, `ListarSolicitudes`, `BuscarPorDni`, `ActualizarEstado`, `EliminarSolicitud`, `OrdenarSolicitudes`, `VerResumen`.  
+**Actividad:**
+Creación del proyecto `Biblioteca_Clases` (Class Library). Se trasladaron `Solicitud` y `GestorSolicitudes`.
+`Ejecucion/Program.cs` instancia `GestorSolicitudes` y delega las operaciones.
+`GUI/FormPrincipal` recibe la instancia por constructor.
+
+**Aprendizajes:**
+- Inyección de dependencias manual: `readonly GestorSolicitudes _gestor = new(...);` en la interfaz de usuario.
+- `HashSet<string>` con `StringComparer.OrdinalIgnoreCase` para garantizar unicidad de IDs en O(1).
+- `ObtenerComoArreglo()` retorna una copia defensiva mediante `Array.Copy`, evitando mutaciones externas del estado interno.
+- `GuardarArreglo` centraliza la escritura atómica del archivo.
+
+**Dificultades:**
+- Configuración de referencias entre proyectos (`dotnet add reference`).
+- La GUI requirió `<UseWindowsForms>true</UseWindowsForms>` en el archivo de proyecto.
+- PSeInt no admite archivos ni clases; los algoritmos se reescribieron con arreglos paralelos.
+
+---
+
+## 2026-11-22 — Implementación en PSeInt
+
+**Actividad:**
+Archivo `MesaDePartesDigital.psc` con seis arreglos paralelos: `ids[101]`, `dnis[101]`, `nombres[101]`, `asuntos[101]`, `fechas[101]`, `estados[101]`.
+Subprocesos: `RegistrarSolicitud`, `ListarSolicitudes`, `BuscarPorDni`, `ActualizarEstado`, `EliminarSolicitud`, `OrdenarSolicitudes`, `VerResumen`.
 Funciones auxiliares: `EsDniValido`, `EsEstadoValido`, `FormatearCorrelativo`, `DebeIntercambiar`, `Pausa`.
 
-**Qué aprendí:**  
-- **Arreglos paralelos = dolor**: eliminar = shift manual de 6 arrays (`Para i <- pos Hasta total-1`). En C# `List.RemoveAt` o `List.Where`.
-- **Índices 1-based vs 0-based**: PSeInt usa 1-based por defecto → `Dimension ids[101]` para que `ids[100]` exista.
-- **Sin reloj del sistema**: `fechaSistema <- "30/11/2026"` hardcodeado.
-- **Validación DNI idéntica**: recorrer chars `Para i <- 0 Hasta 8` y chequear `c < "0" O c > "9"`.
+**Aprendizajes:**
+- Los arreglos paralelos incrementan la complejidad de mantenimiento: eliminar un registro exige desplazar manualmente seis arreglos.
+- PSeInt utiliza índices basados en uno por defecto; por ello se dimensiona a `[101]` para que el índice 100 sea válido.
+- Al no disponer de reloj del sistema, la fecha se define mediante la constante `fechaSistema`.
+- La validación de DNI recorre los caracteres y verifica que cada uno esté en el rango `"0"` a `"9"`.
 
-**Transferencia:**  
-La lógica de `EsDniValido`, `FormatearNombre`, `DebeIntercambiar` (Burbuja) es **la misma** que en C#. Solo cambia sintaxis.
-
----
-
-## 2026-11-25 — GUI WinForms (DataBinding)
-
-**Qué hice:**  
-`FormPrincipal.cs` todo código (sin Designer).  
-`dgvTabla.DataSource = lista` — **DataBinding** automático muestra propiedades públicas de `Solicitud`.  
-`CellClick` → llena `txtId`, `txtDni`, `txtNombre`, `txtAsunto`, `cmbEstado.SelectedItem`.
-
-**Qué aprendí:**  
-- `DataGridView.AutoSizeColumnsMode = Fill` reparte ancho.
-- `SelectionMode = FullRowSelect` + `ReadOnly = true` evita edición accidental.
-- `ComboBox.DropDownStyle = DropDownList` fuerza selección de catálogo.
-- `PictureBox.SizeMode = Zoom` para escudo sin deformar.
-- `Application.EnableVisualStyles()` en `Program.cs` para look moderno.
-
-**Qué costó:**  
-- `san_ramon.png` no copiaba a `bin/Debug` → `Copy to Output Directory: Copy if newer` en csproj.
-- `FormPrincipal` heredando `Form` vs `UserControl` — decidí `Form` directo.
+**Transferencia:**
+La lógica de `EsDniValido`, `FormatearNombre` y `DebeIntercambiar` es equivalente a la implementación en C#; únicamente cambia la sintaxis.
 
 ---
 
-## 2026-11-28 — Strategy Pattern (Ordenamiento)
+## 2026-11-25 — Interfaz gráfica WinForms
 
-**Qué hice:**  
-Vi `OrdenarBurbuja(string criterio)` hardcodeado en `GestorSolicitudes`.  
-Pensé: "¿Y si mañana piden QuickSort? ¿O MergeSort? ¿O ordenar por fecha?"  
-Creé carpeta `Ordenamiento/`:
-- `IOrdenadorSolicitudes` (interfaz)
-- `OrdenadorBurbuja` (legado, O(n²), estable)
-- `OrdenadorNativo` (usa `List.Sort` → Introsort O(n log n))
-- `OrdenadorFactory.Crear("burbuja"|"nativo", "id"|"nombre")`
+**Actividad:**
+Implementación de `FormPrincipal.cs` sin diseñador visual.
+`dgvTabla.DataSource = lista` aplica DataBinding sobre las propiedades públicas de `Solicitud`.
+El evento `CellClick` completa los controles `txtId`, `txtDni`, `txtNombre`, `txtAsunto` y `cmbEstado`.
 
-Agregué a `GestorSolicitudes`:
-- `Ordenar(IOrdenadorSolicitudes)` — nuevo, Open/Closed
-- `OrdenarYGuardar(IOrdenadorSolicitudes)` — conveniencia UI
-- `OrdenarBurbuja(string)` → `[Obsolete]` delega a `OrdenadorBurbuja`
+**Aprendizajes:**
+- `DataGridView.AutoSizeColumnsMode = Fill` distribuye el ancho de las columnas.
+- `SelectionMode = FullRowSelect` y `ReadOnly = true` evitan ediciones accidentales.
+- `ComboBox.DropDownStyle = DropDownList` restringe la selección al catálogo de estados.
+- `PictureBox.SizeMode = Zoom` mantiene la proporción del escudo institucional.
+- `Application.EnableVisualStyles()` en `Program.cs` habilita el estilo visual del sistema.
 
-**Qué aprendí:**  
-- **Strategy Pattern real**: algoritmo intercambiable en runtime sin `if/else` en cliente.
-- `Array.Sort` usa QuickSort inestable; `List.Sort` con delegado también. Para estabilidad haría MergeSort manual, pero para este caso no importa.
-- `OrdenadorFactory` = Simple Factory (no Factory Method ni Abstract Factory) — suficiente aquí.
-- **Open/Closed Principle**: agregar `OrdenadorMergeSort` = nueva clase, cero cambios en `GestorSolicitudes`.
-
-**Transferencia:**  
-Apliqué patrón GoF aprendido en teoría a código real. Antes solo sabía definición de libro.
+**Dificultades:**
+- `san_ramon.png` no se copiaba al directorio de salida; se configuró `Copy if newer` en el proyecto.
+- Se optó por heredar directamente de `Form` en lugar de `UserControl`.
 
 ---
 
-## 2026-11-30 — Tests xUnit (Primera vez)
+## 2026-11-28 — Patrón Strategy para ordenamiento
 
-**Qué hice:**  
-Proyecto `Biblioteca_Clases.Tests` con xUnit + `coverlet.collector`.  
-Clase base `GestorSolicitudesTests` implementa `IDisposable` → cada test tiene archivo temporal único (`Guid.NewGuid()` en nombre).  
-`SembrarDatos()` helper para poblar 4 registros.
+**Actividad:**
+Se identificó que `OrdenarBurbuja(string criterio)` estaba acoplado a un único algoritmo.
+Se creó la carpeta `Ordenamiento/` con:
+- `IOrdenadorSolicitudes` (interfaz).
+- `OrdenadorBurbuja` (O(n²), estable).
+- `OrdenadorNativo` (usa `List.Sort`, Introsort O(n log n)).
+- `OrdenadorFactory.Crear("burbuja"|"nativo", "id"|"nombre")`.
 
-Tests clave:
-- `Theory` + `InlineData` para `EsDniValido` (9 casos) y `FormatearNombre` (6 casos).
-- `GenerarIdUnico`: regex `^SOL-\d{14}-[A-F0-9]{4}$` + 100 únicos seguidos.
-- CRUD round-trip: registrar → leer → actualizar → eliminar.
-- Burbuja vs Nativo: mismo contrato, distinta complejidad.
-- Estabilidad Burbuja: dos "Ana" mantienen orden inserción.
-- Factory: case-insensitive, error algoritmo inválido.
+Se agregaron a `GestorSolicitudes`:
+- `Ordenar(IOrdenadorSolicitudes)`, conforme al principio Open/Closed.
+- `OrdenarYGuardar(IOrdenadorSolicitudes)`, para uso desde la interfaz de usuario.
+- `OrdenarBurbuja(string)` marcado como `[Obsolete]`, delegando en `OrdenadorBurbuja`.
 
-**Qué aprendí:**  
-- `IDisposable` en test class = `Dispose()` corre al final de **cada** test (xUnit crea instancia por test).
-- `Path.GetTempPath()` + `Guid` = aislamiento total, sin limpieza manual.
-- `Theory`/`InlineData` evita duplicar tests para casos borde.
-- `Assert.Matches(regex, string)` para validar formato ID.
-- `coverlet` genera `coverage.json` — puedo ver qué líneas faltan.
+**Aprendizajes:**
+- El patrón Strategy permite intercambiar el algoritmo en tiempo de ejecución sin condicionales en el cliente.
+- `Array.Sort` y `List.Sort` implementan algoritmos no estables; para garantizar estabilidad se requeriría una implementación propia de MergeSort.
+- `OrdenadorFactory` corresponde a una Simple Factory, suficiente para el alcance del proyecto.
+- Agregar un nuevo algoritmo implica crear una clase, sin modificar `GestorSolicitudes`.
 
-**Qué costó:**  
-- `dotnet test` no encontraba tests al principio → faltaba `<IsTestProject>true</IsTestProject>` en csproj.
-- `using System.IO;` olvidado en `OrdenamientoTests.cs`.
+**Transferencia:**
+Se aplicó un patrón GoF estudiado en teoría a una implementación concreta.
 
 ---
 
-## 2026-12-01 — Documentación + README + Bitácora
+## 2026-11-30 — Pruebas unitarias con xUnit
 
-**Qué hice:**  
-Escribí `README.md` (arquitectura, Big-O, persistencia, validaciones, tests, bitácora, próximos pasos).  
-Escribí este `BITACORA.md`.  
-Agregué comentarios XML completos en `Solicitud.cs`, `GestorSolicitudes.cs`, `Ordenamiento/*.cs`.
+**Actividad:**
+Creación del proyecto `Biblioteca_Clases.Tests` con xUnit y `coverlet.collector`.
+La clase `GestorSolicitudesTests` implementa `IDisposable`; cada prueba utiliza un archivo temporal único generado con `Guid.NewGuid()`.
+Se agregó el método auxiliar `SembrarDatos()` para poblar cuatro registros.
 
-**Qué aprendí:**  
-- **Multi-targeting**: la librería apunta a `net472` (para Consola/GUI en .NET Framework) y `net8.0` (para tests xUnit). Un solo código, dos targets (`<TargetFrameworks>`).
-- **Escribir obliga a entender**: al documentar Big-O de cada método, me di cuenta que `Eliminar` hace `GuardarArreglo` (O(n)) + `HashSet.Remove` (O(1)) = O(n) total.
-- **Comentarios XML ≠ comentarios de código**: XML = contrato público (IntelliSense, docs); comentarios internos = "por qué" no "qué".
-- **README "amateur" pero completo**: decidí tono personal, no corporativo. Incluye tabla de complejidad, bitácora, próximos pasos reales.
+Pruebas principales:
+- `Theory` e `InlineData` para `EsDniValido` (9 casos) y `FormatearNombre` (6 casos).
+- `GenerarIdUnico`: validación por expresión regular `^SOL-\d{14}-[A-F0-9]{4}$` y generación de 100 identificadores consecutivos.
+- Operaciones CRUD completas.
+- Comparación entre Burbuja y Nativo: mismo contrato, distinta complejidad.
+- Estabilidad del ordenamiento Burbuja con nombres duplicados.
+- Factory: manejo case-insensitive y error ante algoritmo inválido.
 
----
+**Aprendizajes:**
+- En xUnit, `Dispose()` se ejecuta al finalizar cada prueba, ya que se crea una instancia por prueba.
+- `Path.GetTempPath()` junto con `Guid` garantiza aislamiento sin limpieza manual.
+- `Theory`/`InlineData` evita duplicar pruebas para casos límite.
+- `Assert.Matches` permite validar formatos mediante expresiones regulares.
+- `coverlet` genera `coverage.json` para identificar líneas no cubiertas.
 
-## 🎓 Resumen de transferencia de conocimiento (Criterio 6)
-
-| Conocimiento origen | Aplicación en proyecto | Evidencia |
-|---------------------|------------------------|-----------|
-| Estructuras de datos (HashSet O(1)) | `_idsEnSesion` para unicidad IDs | `GestorSolicitudes.cs:15-21` |
-| Algoritmia (Burbuja O(n²), Introsort O(n log n)) | `OrdenadorBurbuja` vs `OrdenadorNativo` | `Ordenamiento/*.cs` |
-| Patrones GoF (Strategy, Simple Factory) | `IOrdenadorSolicitudes` + `OrdenadorFactory` | `Ordenamiento/*.cs` |
-| Principios SOLID (SRP, OCP, DIP) | Capas, inyección, interfaz ordenamiento | Arquitectura completa |
-| Testing (xUnit, Theory, AAA, Dispose pattern) | `Biblioteca_Clases.Tests` | `*.Tests.cs` |
-| Pseudocódigo → Código real | PSeInt → C# (mismos algoritmos) | `MesaDePartesDigital.psc` vs `GestorSolicitudes.cs` |
-| DataBinding WinForms | `dgvTabla.DataSource = lista` | `FormPrincipal.cs:233-239` |
-| Serialización CSV custom | `ToString` / `DesdeLinea` con escape `|` | `Solicitud.cs:22-43` |
+**Dificultades:**
+- `dotnet test` no detectaba las pruebas; faltaba `<IsTestProject>true</IsTestProject>` en el proyecto.
+- Omisión de `using System.IO;` en `OrdenamientoTests.cs`.
 
 ---
 
-## 🔍 Oportunidades detectadas autónomamente (Criterio 4)
+## 2026-12-01 — Documentación técnica
 
-| Oportunidad | Estado | Por qué la detecté |
-|-------------|--------|-------------------|
-| Tests unitarios | ✅ Hecho | Sin tests no puedo refactorizar ordenamiento con confianza |
-| Strategy Pattern ordenamiento | ✅ Hecho | `OrdenarBurbuja` hardcodeado viola Open/Closed |
-| Documentación técnica | ✅ Hecho | Sin README/Bitácora no hay evidencia de decisiones |
-| Separación capas real | ✅ Hecho | Monolito original no reutilizable en GUI/PSeInt |
-| HashSet vs List para unicidad | ✅ Hecho | `List.Contains` O(n) innecesario |
-| DataBinding vs manual grid fill | ✅ Hecho | `DataSource` ahorra 50 líneas de código repetitivo |
-| Paginación GUI | ⏳ Pendiente | `DataGridView` carga todo en memoria — no escala |
-| Exportar CSV/PDF | ⏳ Pendiente | Requisito real de mesa de partes |
-| Logging estructurado | ⏳ Pendiente | `Console.WriteLine` no sirve en prod |
-| CI/CD GitHub Actions | ⏳ Pendiente | Automatizar build + test en push |
+**Actividad:**
+Redacción de `README.md` (arquitectura, complejidad, persistencia, validaciones, pruebas y trabajo futuro).
+Redacción de esta bitácora.
+Incorporación de comentarios XML en `Solicitud.cs`, `GestorSolicitudes.cs` y `Ordenamiento/*.cs`.
+
+**Aprendizajes:**
+- Multi-targeting: la librería se compila para `net472` (Consola y GUI) y `net8.0` (pruebas), mediante `<TargetFrameworks>`.
+- La documentación de la complejidad de cada método evidenció que `Eliminar` combina `GuardarArreglo` O(n) con `HashSet.Remove` O(1), resultando O(n).
+- Se diferenció la documentación XML (contrato público) de los comentarios internos (justificación de decisiones).
 
 ---
 
-## 📝 Conclusión personal
+## Resumen de transferencia de conocimiento
 
-Empecé con **un archivo `.cs` de 500 líneas** y terminé con:
-- 3 proyectos funcionales (Consola, GUI, Tests) + 1 librería compartida
-- Pseudocódigo PSeInt equivalente
-- Arquitectura en capas con principios SOLID aplicados
-- Strategy Pattern para ordenamiento extensible
-- Tests unitarios con cobertura de casos borde
-- Documentación técnica honesta (README + Bitácora)
-
-**Lo más valioso**: entender **por qué** separar responsabilidades, no solo **cómo**.  
-Cada refactor (monolito → capas → Strategy → Tests) resolvió un dolor real que tenía.
+| Conocimiento de origen | Aplicación en el proyecto | Evidencia |
+|------------------------|---------------------------|-----------|
+| Estructuras de datos (HashSet O(1)) | `_idsEnSesion` para unicidad de IDs | `GestorSolicitudes.cs` |
+| Algoritmia (Burbuja O(n²), Introsort O(n log n)) | `OrdenadorBurbuja` frente a `OrdenadorNativo` | `Ordenamiento/*.cs` |
+| Patrones GoF (Strategy, Simple Factory) | `IOrdenadorSolicitudes` y `OrdenadorFactory` | `Ordenamiento/*.cs` |
+| Principios SOLID (SRP, OCP, DIP) | Capas, inyección e interfaz de ordenamiento | Arquitectura general |
+| Pruebas (xUnit, Theory, patrón Dispose) | `Biblioteca_Clases.Tests` | `*.Tests.cs` |
+| Pseudocódigo a código | PSeInt a C# (algoritmos equivalentes) | `MesaDePartesDigital.psc` y `GestorSolicitudes.cs` |
+| DataBinding WinForms | `dgvTabla.DataSource = lista` | `FormPrincipal.cs` |
+| Serialización CSV propia | `ToString` y `DesdeLinea` con escape de `|` | `Solicitud.cs` |
 
 ---
 
-*Bitácora viva — actualizar en cada iteración futura*  
-*David — Diciembre 2026*
+## Oportunidades identificadas
+
+| Oportunidad | Estado | Justificación |
+|-------------|--------|---------------|
+| Pruebas unitarias | Completado | Permiten refactorizar el ordenamiento con seguridad. |
+| Patrón Strategy para ordenamiento | Completado | El algoritmo fijo incumplía el principio Open/Closed. |
+| Documentación técnica | Completado | El README y la bitácora registran las decisiones de diseño. |
+| Separación real en capas | Completado | La implementación monolítica no era reutilizable en GUI ni PSeInt. |
+| HashSet frente a List para unicidad | Completado | `List.Contains` implicaba O(n) innecesario. |
+| DataBinding frente a llenado manual | Completado | `DataSource` reduce código repetitivo. |
+| Paginación en GUI | Pendiente | `DataGridView` carga todos los registros en memoria. |
+| Exportación CSV/PDF | Pendiente | Requisito habitual de una mesa de partes. |
+| Registro de logs estructurado | Pendiente | `Console.WriteLine` no es adecuado para producción. |
+| Integración continua (GitHub Actions) | Pendiente | Automatizar compilación y pruebas en cada envío. |
+
+---
+
+## Conclusión
+
+El proyecto evolucionó desde un único archivo de aproximadamente 500 líneas hasta una solución con:
+- Tres aplicaciones (Consola, GUI y pruebas) y una librería compartida.
+- Pseudocódigo equivalente en PSeInt.
+- Arquitectura en capas con principios SOLID.
+- Patrón Strategy para el ordenamiento.
+- Pruebas unitarias con cobertura de casos límite.
+- Documentación técnica (README y bitácora).
+
+El principal resultado fue comprender la justificación de la separación de responsabilidades. Cada refactorización (monolítico a capas, Strategy y pruebas) atendió una necesidad concreta del proyecto.
+
+---
+
+*Bitácora sujeta a actualización en cada iteración.*
+*2026-2*
