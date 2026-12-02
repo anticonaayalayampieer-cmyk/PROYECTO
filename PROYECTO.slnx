@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="Biblioteca_Clases/Biblioteca_Clases.csproj" Id="bea742f6-96f8-4790-88d1-9291fdef27ef" />
+  <Project Path="Biblioteca_Clases.Tests/Biblioteca_Clases.Tests.csproj" Id="a1c2d3e4-0000-4000-8000-000000000001" />
   <Project Path="Ejecucion/Ejecucion.csproj" Id="da187e67-b4f1-430c-aec7-3c2dee3489da" />
   <Project Path="GUI/GUI.csproj" Id="f66246f7-1332-4fa5-8248-aa9138c4f5db" />
   <Project Path="PROYECTO/PROYECTO.csproj" Id="e1a3cb52-7d2e-4617-9f8a-3a6775ae47b7" />

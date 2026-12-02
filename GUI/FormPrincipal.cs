@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using Biblioteca_Clases;
+using Biblioteca_Clases.Ordenamiento;
 
 namespace GUI
 {
@@ -106,7 +107,8 @@ namespace GUI
             btnBuscar.Click += BtnBuscar_Click;
 
             Button btnOrdenar = CrearBoton("Ordenar A-Z", Color.FromArgb(71, 85, 105), 380, 192, 115);
-            btnOrdenar.Click += (s, e) => CargarTabla(_gestor.OrdenarBurbuja("nombre"));
+            // Strategy Pattern: usamos el algoritmo nativo O(n log n) para ordenar por nombre.
+            btnOrdenar.Click += (s, e) => CargarTabla(_gestor.Ordenar(OrdenadorFactory.Crear("nativo", "nombre")));
 
             Button btnTodos = CrearBoton("Ver Todos", Color.FromArgb(71, 85, 105), 505, 192, 105);
             btnTodos.Click += (s, e) => CargarTabla(_gestor.ObtenerComoArreglo());

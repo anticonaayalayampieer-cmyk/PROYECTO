@@ -4,7 +4,9 @@ using System.Collections.Generic;
 
 namespace MesaDePartesDigital
 {
-    // Aquí definimos cómo se ve cada solicitud con sus datos principales
+    /// <summary>
+    /// Entidad que representa una solicitud dentro del sistema.
+    /// </summary>
     public class Solicitud
     {
         public string Id { get; set; }
@@ -14,13 +16,18 @@ namespace MesaDePartesDigital
         public string FechaRegistro { get; set; }
         public string Estado { get; set; }
 
-        // Esto junta todos los datos separados por rayitas '|' para poder guardarlos juntitos en el bloc de notas
+        /// <summary>
+        /// Serializa la solicitud en una línea con campos separados por '|'.
+        /// </summary>
         public override string ToString()
         {
             return $"{Id}|{Dni}|{NombreCompleto}|{Asunto}|{FechaRegistro}|{Estado}";
         }
 
-        // Esto hace lo contrario: agarra una línea del archivo y la vuelve a armar como objeto para usarla en el sistema
+        /// <summary>
+        /// Reconstruye una solicitud a partir de una línea del archivo.
+        /// Retorna null si la línea no tiene los seis campos esperados.
+        /// </summary>
         public static Solicitud DesdeLinea(string linea)
         {
             var partes = linea.Split('|');
@@ -39,16 +46,16 @@ namespace MesaDePartesDigital
 
     class Program
     {
-        // El archivo de texto donde se va guardando todo para que no se borre
+        // Ruta del archivo de persistencia.
         private static string rutaArchivo = "solicitudes.txt";
 
-        // Guardamos aquí los IDs que ya se generaron en esta sesión, para que nunca se repitan entre sí
+        // Registro de identificadores generados durante la sesión para evitar colisiones.
         private static readonly HashSet<string> idsEnMemoria = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         static void Main(string[] args)
         {
             int opcion = -1;
-            // El menú principal que se repite hasta que elijamos salir con el 0
+            // Menú principal: se repite hasta que el usuario seleccione la opción de salida.
             do
             {
                 Console.Clear();
@@ -65,7 +72,7 @@ namespace MesaDePartesDigital
                 Console.WriteLine("----------------------------------------");
                 Console.Write("Seleccione una opción: ");
 
-                // Validamos que el usuario meta un número y no cualquier cosa
+                // Se valida que la entrada sea un entero.
                 if (!int.TryParse(Console.ReadLine(), out opcion))
                 {
                     Console.WriteLine("\n[ERROR] Ingrese un número válido. Presione cualquier tecla...");
@@ -73,7 +80,7 @@ namespace MesaDePartesDigital
                     continue;
                 }
 
-                // Dependiendo del número que elija, llamamos a su respectiva función
+                // Se despacha la acción según la opción seleccionada.
                 switch (opcion)
                 {
                     case 1:
@@ -95,7 +102,7 @@ namespace MesaDePartesDigital
                         OrdenarSolicitudes();
                         break;
                     case 0:
-                        Console.WriteLine("\n¡Gracias por utilizar la Mesa de Partes Digital!");
+                        Console.WriteLine("\nGracias por utilizar la Mesa de Partes Digital.");
                         break;
                     default:
                         Console.WriteLine("\n[ERROR] Opción no válida. Presione cualquier tecla...");
@@ -106,55 +113,50 @@ namespace MesaDePartesDigital
             } while (opcion != 0);
         }
 
-        // Armamos un ID único: le ponemos la fecha y hora (con segundos) y le agregamos un sufijo
-        // aleatorio de 4 letras sacado de un GUID, así nunca se repita aunque se registre todo en el mismo segundo
+        // Genera un identificador único compuesto por marca de tiempo y sufijo de cuatro caracteres.
         private static string GenerarIdUnico()
         {
             string id;
 
             do
             {
-                // Sacamos las primeras 4 letras del GUID y las ponemos en mayúsculas
+                // Sufijo de cuatro caracteres hexadecimales derivado de un GUID.
                 string sufijo = Guid.NewGuid().ToString("N").Substring(0, 4).ToUpper();
 
-                // Juntamos la fecha y hora con el sufijo para armar el código (Ej. SOL-20261020181629-B9A0)
+                // Formato resultante: SOL-YYYYMMDDHHMMSS-XXXX.
                 id = "SOL-" + DateTime.Now.ToString("yyyyMMddHHmmss") + "-" + sufijo;
 
-                // Si el código ya se usó en esta sesión o ya está guardado en el archivo, generamos otro
+                // Se repite mientras el identificador exista en la sesión o en el archivo.
             } while (idsEnMemoria.Contains(id) || ExisteId(id));
 
-            // Guardamos el código en la lista de esta sesión para que no se repita más adelante
             idsEnMemoria.Add(id);
 
             return id;
         }
 
-        // Revisamos el archivo de texto para saber si un ID ya fue usado antes
+        // Verifica si un identificador ya existe en el archivo de persistencia.
         private static bool ExisteId(string id)
         {
-            // Si el archivo todavía no existe, es porque no hay ningún ID guardado
+            // Si el archivo no existe, no hay identificadores registrados.
             if (!File.Exists(rutaArchivo)) return false;
 
-            // Recorremos el archivo línea por línea
             foreach (var linea in File.ReadAllLines(rutaArchivo))
             {
-                // Convertimos la línea en objeto y comparamos su ID (sin importar mayúsculas o minúsculas)
                 var sol = Solicitud.DesdeLinea(linea);
                 if (sol != null && sol.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) return true;
             }
 
-            // Si llegamos hasta aquí es porque ese ID no está en el archivo
             return false;
         }
 
-        // Aquí pedimos los datos al usuario con validaciones para que no queden vacíos o mal escritos
+        // Registra una nueva solicitud con validación de los datos ingresados.
         private static void RegistrarSolicitud()
         {
             Console.Clear();
             Console.WriteLine("--- REGISTRO DE NUEVA SOLICITUD ---");
 
             string dni;
-            // Pedimos el DNI y obligamos a que sean exactamente 8 números
+            // El DNI debe contener exactamente ocho dígitos numéricos.
             do
             {
                 Console.Write("Ingrese DNI (8 dígitos): ");
@@ -170,7 +172,7 @@ namespace MesaDePartesDigital
             } while (true);
 
             string nombre;
-            // Validamos que el nombre no esté en blanco
+            // El nombre no puede estar vacío.
             do
             {
                 Console.Write("Ingrese Nombre Completo: ");
@@ -186,7 +188,7 @@ namespace MesaDePartesDigital
             } while (true);
 
             string asunto;
-            // Validamos que el asunto tampoco esté vacío
+            // El asunto no puede estar vacío.
             do
             {
                 Console.Write("Ingrese el Asunto / Documento: ");
@@ -201,8 +203,7 @@ namespace MesaDePartesDigital
                 }
             } while (true);
 
-            // Creamos un ID automático con la fecha y hora más un sufijo aleatorio (así nunca se repite),
-            // y el estado por defecto arranca en Pendiente
+            // Estado inicial de toda solicitud registrada.
             string id = GenerarIdUnico();
             string fecha = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
             string estado = "Pendiente";
@@ -217,7 +218,7 @@ namespace MesaDePartesDigital
                 Estado = estado
             };
 
-            // Guardamos el registro al final del archivo de texto sin borrar lo anterior
+            // Se agrega el registro al final del archivo sin sobrescribir el contenido previo.
             using (StreamWriter sw = File.AppendText(rutaArchivo))
             {
                 sw.WriteLine(nuevaSolicitud.ToString());
@@ -230,13 +231,13 @@ namespace MesaDePartesDigital
             Console.ReadKey();
         }
 
-        // Muestra todas las solicitudes que están guardadas en forma de tablita ordenada
+        // Lista todas las solicitudes registradas en formato de tabla.
         private static void ListarSolicitudes()
         {
             Console.Clear();
             Console.WriteLine("--- LISTADO GENERAL DE SOLICITUDES ---");
 
-            // Revisamos si el archivo de texto existe
+            // Se verifica la existencia del archivo de persistencia.
             if (!File.Exists(rutaArchivo))
             {
                 Console.WriteLine("\nNo hay solicitudes registradas aún.");
@@ -253,7 +254,7 @@ namespace MesaDePartesDigital
                     Console.WriteLine($"\n{"ID",-20} | {"DNI",-10} | {"NOMBRE",-25} | {"ESTADO",-10}");
                     Console.WriteLine(new string('-', 72));
 
-                    // Leemos línea por línea y la imprimimos bonita en pantalla
+                    // Se procesa cada línea y se imprime el registro formateado.
                     foreach (var linea in lineas)
                     {
                         var sol = Solicitud.DesdeLinea(linea);
@@ -270,7 +271,7 @@ namespace MesaDePartesDigital
             Console.ReadKey();
         }
 
-        // Buscamos una solicitud específica escribiendo el número de DNI
+        // Busca solicitudes por número de DNI.
         private static void BuscarSolicitud()
         {
             Console.Clear();
@@ -314,7 +315,7 @@ namespace MesaDePartesDigital
             Console.ReadKey();
         }
 
-        // Opción para cambiar el estado de la solicitud (por ejemplo, de Pendiente a Aprobado) usando su ID
+        // Actualiza el estado de una solicitud identificada por su ID.
         private static void ActualizarSolicitud()
         {
             Console.Clear();
@@ -333,7 +334,7 @@ namespace MesaDePartesDigital
             List<Solicitud> lista = new List<Solicitud>();
             bool encontrado = false;
 
-            // Pasamos todo a una lista temporal, buscamos el ID y cambiamos el estado
+            // Se carga el archivo en memoria, se localiza el ID y se modifica el estado.
             foreach (var linea in lineas)
             {
                 var sol = Solicitud.DesdeLinea(linea);
@@ -350,7 +351,7 @@ namespace MesaDePartesDigital
                 }
             }
 
-            // Si se encontró, reescribimos el archivo completo con el cambio ya hecho
+            // Si se encontró el registro, se reescribe el archivo completo con el cambio aplicado.
             if (encontrado)
             {
                 using (StreamWriter sw = new StreamWriter(rutaArchivo, false))
@@ -371,7 +372,7 @@ namespace MesaDePartesDigital
             Console.ReadKey();
         }
 
-        // Opción para borrar una solicitud del archivo usando su código ID
+        // Elimina una solicitud identificada por su ID.
         private static void EliminarSolicitud()
         {
             Console.Clear();
@@ -390,7 +391,7 @@ namespace MesaDePartesDigital
             List<Solicitud> lista = new List<Solicitud>();
             bool encontrado = false;
 
-            // Buscamos el ID; si coincide, lo saltamos para que ya no se guarde en la lista
+            // Se omite el registro cuyo ID coincide y se conservan los demás.
             foreach (var linea in lineas)
             {
                 var sol = Solicitud.DesdeLinea(linea);
@@ -406,7 +407,7 @@ namespace MesaDePartesDigital
                 }
             }
 
-            // Guardamos la lista limpia (sin el elemento borrado) de vuelta en el archivo
+            // Se persiste la lista resultante, sin el elemento eliminado.
             if (encontrado)
             {
                 using (StreamWriter sw = new StreamWriter(rutaArchivo, false))
@@ -427,7 +428,7 @@ namespace MesaDePartesDigital
             Console.ReadKey();
         }
 
-        // Ordenamos las solicitudes alfabéticamente por Nombre o por ID usando el método Burbuja
+        // Ordena las solicitudes por nombre o por ID mediante el método de la burbuja.
         private static void OrdenarSolicitudes()
         {
             Console.Clear();
@@ -459,7 +460,7 @@ namespace MesaDePartesDigital
             Console.Write("Ordenar por Nombre (x) | Ordenar por ID (y): ");
             char o = char.Parse(Console.ReadLine() ?? "x");
 
-            // Aplicamos ordenamiento burbuja adaptado para objetos
+            // Implementación del método de la burbuja sobre objetos.
             for (int j = 0; j < lista.Count - 1; j++)
             {
                 for (int i = 0; i < lista.Count - 1; i++)
@@ -467,16 +468,16 @@ namespace MesaDePartesDigital
                     bool condicion = false;
                     if (o == 'x' || o == 'X')
                     {
-                        // Comparamos los nombres alfabéticamente
+                        // Comparación alfabética por nombre.
                         condicion = string.Compare(lista[i].NombreCompleto, lista[i + 1].NombreCompleto, StringComparison.OrdinalIgnoreCase) > 0;
                     }
                     else
                     {
-                        // Comparamos por ID
+                        // Comparación por identificador.
                         condicion = string.Compare(lista[i].Id, lista[i + 1].Id, StringComparison.OrdinalIgnoreCase) > 0;
                     }
 
-                    // Si se cumple la condición, intercambiamos de lugar
+                    // Intercambio de posiciones cuando el orden es incorrecto.
                     if (condicion)
                     {
                         var aux = lista[i];
@@ -486,7 +487,7 @@ namespace MesaDePartesDigital
                 }
             }
 
-            // Sobrescribimos el archivo con los datos ya ordenados
+            // Se persiste el archivo con el orden resultante.
             using (StreamWriter sw = new StreamWriter(rutaArchivo, false))
             {
                 foreach (var s in lista)
@@ -495,7 +496,7 @@ namespace MesaDePartesDigital
                 }
             }
 
-            Console.WriteLine("\n[ÉXITO] ¡Registros ordenados correctamente!");
+            Console.WriteLine("\n[ÉXITO] Registros ordenados correctamente.");
             Console.WriteLine("\nPresione cualquier tecla para volver al menú...");
             Console.ReadKey();
         }

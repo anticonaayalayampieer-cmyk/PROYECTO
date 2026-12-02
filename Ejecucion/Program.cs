@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 using Biblioteca_Clases;
+using Biblioteca_Clases.Ordenamiento;
 
 namespace Ejecucion
 {
@@ -176,16 +177,26 @@ namespace Ejecucion
         private static void VistaOrdenar()
         {
             Console.Clear();
-            Console.WriteLine("--- ORDENAR SOLICITUDES (BURBUJA) ---");
+            Console.WriteLine("--- ORDENAR SOLICITUDES ---");
+            Console.WriteLine("Criterio:");
             Console.WriteLine("1. Por Nombre Completo");
             Console.WriteLine("2. Por ID");
             Console.Write("Seleccione criterio: ");
             string op = Console.ReadLine()?.Trim();
 
-            string criterio = (op == "2") ? "id" : "nombre";
-            Solicitud[] ordenados = gestor.OrdenarBurbuja(criterio);
+            Console.WriteLine("Algoritmo:");
+            Console.WriteLine("1. Burbuja   (O(n^2), didactico)");
+            Console.WriteLine("2. Nativo    (O(n log n), recomendado)");
+            Console.Write("Seleccione algoritmo: ");
+            string alg = Console.ReadLine()?.Trim();
 
-            Console.WriteLine($"\nSolicitudes ordenadas por {criterio.ToUpper()}:");
+            string criterio = (op == "2") ? "id" : "nombre";
+            string algoritmo = (alg == "1") ? "burbuja" : "nativo";
+
+            // Strategy Pattern: elegimos el algoritmo en tiempo de ejecucion sin cambiar la logica del gestor.
+            Solicitud[] ordenados = gestor.Ordenar(OrdenadorFactory.Crear(algoritmo, criterio));
+
+            Console.WriteLine($"\nSolicitudes ordenadas por {criterio.ToUpper()} usando {algoritmo}:");
             MostrarSolicitudes(ordenados);
             Pausa("\nPresione cualquier tecla...");
         }
